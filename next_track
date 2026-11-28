@@ -1,0 +1,41 @@
+alias: Voice - next track
+description: Skip to the next track using Home Assistant Assist
+triggers:
+  - trigger: conversation
+    command:
+      - (next|skip) [the] [(track|song|one)]
+      - skip [this] [(track|song)]
+      - play [the] next (track|song)
+actions:
+  - variables:
+      area: |-
+        {{ area_id(trigger.device_id)
+           if trigger.device_id else none }}
+      default_player: media_player.home_assistant_voice_0af52c_media_player
+      ma_playing: |-
+        {{ integration_entities('music_assistant')
+           | select('match', 'media_player\.')
+           | select('is_state', 'playing')
+           | list }}
+      area_playing: |-
+        {{ ma_playing
+           | select('in', area_entities(area) if area else [])
+           | list }}
+      target_player: |-
+        {{ area_playing[0]
+           if area_playing | count > 0
+           else ma_playing[0]
+           if ma_playing | count > 0
+           else default_player }}
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: '{{ target_player != none }}'
+        sequence:
+          - action: media_player.media_next_track
+            target:
+              entity_id: '{{ target_player }}'
+          - set_conversation_response: Playing next track.
+    default:
+      - set_conversation_response: No music is currently playing.
+mode: single
