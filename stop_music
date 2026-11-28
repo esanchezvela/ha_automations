@@ -1,0 +1,49 @@
+alias: Voice - stop music
+description: >
+  Stop Music Assistant playback using voice commands. Prioritize the current
+  room, otherwise stop all active Music Assistant players.
+triggers:
+  - trigger: conversation
+    command:
+      - stop [the] music
+      - stop playing [music]
+      - turn off [the] music
+      - music off
+      - (para|detén|deten|apaga|quita) [la] (música|musica)
+      - (para|detén|deten) [de] (reproducir|tocar)
+      - (silencio|basta) [de] [(música|musica)]
+actions:
+  - variables:
+      area: |-
+        {{ area_id(trigger.device_id)
+           if trigger.device_id else none }}
+  - variables:
+      ma_playing: |-
+        {{ integration_entities('music_assistant')
+           | select('match', 'media_player\.')
+           | select('is_state', 'playing')
+           | list }}
+  - variables:
+      area_playing: |-
+        {{ ma_playing
+           | select('in', area_entities(area) if area else [])
+           | list }}
+  - variables:
+      targets: |-
+        {{ area_playing
+           if area_playing | count > 0
+           else ma_playing }}
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: '{{ targets | count > 0 }}'
+        sequence:
+          - action: media_player.media_stop
+            target:
+              entity_id: '{{ targets }}'
+          - set_conversation_response: Music stopped.
+    default:
+      - set_conversation_response: No music is currently playing.
+mode: single
+trace:
+  stored_traces: 20
