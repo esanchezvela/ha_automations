@@ -1,0 +1,34 @@
+alias: Voice - play music
+description: Play my Music Assistant playlist using voice control
+triggers:
+  - trigger: conversation
+    command:
+      - play music
+      - play some music
+      - start the music
+      - put some music on
+actions:
+  - variables:
+      playlist_name: 500 Random tracks (from library)
+      default_player: media_player.home_assistant_voice_0af52c
+      area: |-
+        {{ area_id(trigger.device_id)
+           if trigger.device_id else none }}
+      ma_players: |-
+        {{ integration_entities('music_assistant')
+           | select('match', 'media_player\.')
+           | list }}
+      area_players: |-
+        {{ ma_players
+           | select('in', area_entities(area) if area else [])
+           | list }}
+      target_player: |-
+        {{ area_players[0]
+           if area_players | count > 0
+           else default_player }}
+  - action: music_assistant.play_media
+    target:
+      entity_id: '{{ target_player }}'
+    data:
+      media_id: '{{ playlist_name }}'
+mode: single
